@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход | Учёт инцидентов</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 400px;
+        }
+        .login-container h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-login:hover {
+            opacity: 0.9;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            margin-top: 15px;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>Вход в систему</h1>
+        <div id="loading" class="loading">Загрузка пользователей...</div>
+        <div id="loginForm" style="display: none;">
+            <div class="form-group">
+                <label for="userSelect">Выберите пользователя:</label>
+                <select id="userSelect">
+                    <option value="">-- Выберите пользователя --</option>
+                </select>
+            </div>
+            <button id="loginBtn" class="btn-login" onclick="login()">Войти</button>
+            <div id="error" class="error"></div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+        if (localStorage.getItem('userId')) {
+            window.location.href = '/static/incidents.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', loadUsers);
+
+        async function loadUsers() {
+            const select = document.getElementById('userSelect');
+            const errorDiv = document.getElementById('error');
+            const loading = document.getElementById('loading');
+            const loginForm = document.getElementById('loginForm');
+            const loginBtn = document.getElementById('loginBtn');
+
+            try {
+                const response = await fetch('/api/users');
+                if (!response.ok) {
+                    throw new Error('Ошибка загрузки пользователей');
+                }
+
+                const users = await response.json();
+                loading.style.display = 'none';
+                loginForm.style.display = 'block';
+
+                if (users.length === 0) {
+                    select.innerHTML = '<option value="">Нет пользователей</option>';
+                    errorDiv.textContent = 'В базе нет пользователей!';
+                    loginBtn.disabled = true;
+                    return;
+                }
+
+                users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user.id;
+                    option.textContent = user.name + ' (' + getRoleName(user.role) + ')';
+                    option.dataset.role = user.role;
+                    select.appendChild(option);
+                });
+
+            } catch (error) {
+                console.error('Ошибка:', error);
+                loading.textContent = 'Не удалось загрузить пользователей';
+                errorDiv.textContent = 'Сервер недоступен';
+            }
+        }
+
+        function getRoleName(role) {
+            const roles = {
+                'admin': 'Администратор',
+                'operator': 'Оператор',
+                'employee': 'Сотрудник'
+            };
+            return roles[role] || role;
+        }
+
+        function login() {
+            const select = document.getElementById('userSelect');
+            const errorDiv = document.getElementById('error');
+            const userId = select.value;
+            const selectedOption = select.options[select.selectedIndex];
+            const userRole = selectedOption.dataset.role;
+            const userName = selectedOption.textContent.split(' (')[0];
+
+            if (!userId) {
+                errorDiv.textContent = 'Выберите пользователя';
+                return;
+            }
+
+            localStorage.setItem('userId', userId);
+            localStorage.setItem('userRole', userRole);
+            localStorage.setItem('userName', userName);
+
+            window.location.href = '/static/incidents.html';
+        }
+
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                login();
+            }
+        });
+    </script>
+</body>
+</html>

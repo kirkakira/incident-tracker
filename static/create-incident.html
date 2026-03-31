@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Создание нового инцидента">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Создать инцидент | Учёт инцидентов</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; background: #f5f6fa; }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { font-size: 20px; }
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 20px;
+            padding: 8px 16px;
+            border-radius: 4px;
+        }
+        nav a:hover { background: rgba(255,255,255,0.2); }
+        .logout-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 20px;
+        }
+        
+        main { padding: 30px; max-width: 800px; margin: 0 auto; }
+        
+        .form-container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-container h2 { margin-bottom: 25px; color: #333; }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        .form-group textarea { min-height: 120px; resize: vertical; }
+        .form-group .required { color: #e74c3c; }
+        
+        .btn-submit {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 14px 30px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+        }
+        .btn-submit:hover { opacity: 0.9; }
+        .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+        
+        .error { color: #e74c3c; margin-top: 15px; text-align: center; }
+        .success { color: #27ae60; margin-top: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>📋 Учёт инцидентов</h1>
+        <nav>
+            <a href="/static/incidents.html">Все инциденты</a>
+            <a href="/static/my-incidents.html">Мои инциденты</a>
+            <a href="/static/create-incident.html">Создать инцидент</a>
+            <span id="userInfo" style="margin-left: 20px; opacity: 0.8;"></span>
+            <button class="logout-btn" onclick="logout()">Выйти</button>
+        </nav>
+    </header>
+
+    <main>
+        <div class="form-container">
+            <h2>➕ Создание инцидента</h2>
+            <form id="createIncidentForm" onsubmit="createIncident(event)">
+                <div class="form-group">
+                    <label for="title">Название <span class="required">*</span></label>
+                    <input type="text" id="title" name="title" required placeholder="Краткое описание проблемы">
+                </div>
+                <div class="form-group">
+                    <label for="description">Описание <span class="required">*</span></label>
+                    <textarea id="description" name="description" required placeholder="Подробное описание инцидента..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="priority">Приоритет <span class="required">*</span></label>
+                    <select id="priority" name="priority" required>
+                        <option value="">Выберите приоритет</option>
+                        <option value="low">Низкий</option>
+                        <option value="medium">Средний</option>
+                        <option value="high">Высокий</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-submit" id="submitBtn">Создать инцидент</button>
+                <div id="message" class="error"></div>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        const userId = localStorage.getItem('userId');
+        const userRole = localStorage.getItem('userRole');
+        const userName = localStorage.getItem('userName');
+
+        if (!userId) {
+            window.location.href = '/static/login.html';
+        }
+
+        document.getElementById('userInfo').textContent = `${userName} (${getRoleName(userRole)})`;
+
+        function getRoleName(role) {
+            const roles = { 'admin': 'Админ', 'operator': 'Оператор', 'employee': 'Сотрудник' };
+            return roles[role] || role;
+        }
+
+        async function createIncident(event) {
+            event.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const message = document.getElementById('message');
+            
+            const title = document.getElementById('title').value.trim();
+            const description = document.getElementById('description').value.trim();
+            const priority = document.getElementById('priority').value;
+
+            if (!title || !description || !priority) {
+                message.textContent = 'Заполните все обязательные поля';
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Создание...';
+
+            try {
+                const response = await fetch('/api/incidents', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-User-Id': userId
+                    },
+                    body: JSON.stringify({ title, description, priority })
+                });
+
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(error || 'Ошибка создания инцидента');
+                }
+
+                message.className = 'success';
+                message.textContent = '✅ Инцидент успешно создан!';
+                
+                setTimeout(() => {
+                    window.location.href = '/static/incidents.html';
+                }, 1500);
+
+            } catch (error) {
+                message.className = 'error';
+                message.textContent = '❌ ' + error.message;
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Создать инцидент';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('userId');
+            localStorage.removeItem('userRole');
+            localStorage.removeItem('userName');
+            window.location.href = '/static/login.html';
+        }
+    </script>
+</body>
+</html>
